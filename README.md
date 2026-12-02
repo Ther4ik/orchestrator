@@ -28,12 +28,12 @@ demo.py               консольное демо с таймлайном
 | MR-01 — расчёт VaR | 2 | средний | К-01 (дубль того же запуска), К-02/К-04/К-05 (общие источники), К-03 (параллельно с MR-08), К-06 (сбой и повтор) |
 | MR-08 — экстренное стресс-тестирование | 2 | тяжёлый | К-07: лимиты нагрузки и приоритет экстренного запуска |
 
-Остальные процессы (CR-*, LR-*, MR-02…MR-07) убраны из `app/catalog.py`. Чтобы добавить сценарий 1: заведите процессы с `scenario=1` в `PROCESSES`
+Чтобы добавить сценарий 1: заведите процессы с `scenario=1` в `PROCESSES`
 (список в интерфейсе подстроится сам) и поставьте `available=True` в `SCENARIOS[1]`.
 
 ## Источники данных
 
-Только 13 таблиц из `data/` (`SOURCES` в `app/catalog.py`); id источника = имя таблицы (файл `data/<id>_<дата>.csv`):
+13 таблиц из `data/` (`SOURCES` в `app/catalog.py`); id источника = имя таблицы (файл `data/<id>_<дата>.csv`):
 calypso_live_trades, calypso_trade, calypso_repo_trades, calypso_vtb_securities_positions, calypso_pao_mortage_amortization,
 calypso_mrm_qrm_pao_check_livetrades, calypso_riskmeasure, calypso_riskmeasureelement, calypso_rmdataitems,
 calypso_marketdataexportreport_vtb_allcurvesquotes, rudata_ratingshistory, cbonds_trading_grounds, cbonds_tradings_stocks.

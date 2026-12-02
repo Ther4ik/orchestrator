@@ -2,54 +2,96 @@
   "process_id": "MR-01",
   "scenario": "B_INTERNAL_MODELS",
   "mode": "DAILY_VAR_99",
-  "business_date": "2023-08-31",
-  "total_portfolio_npv_rub": -299205805432.99,
-  "net_repo_exposure_rub": 0.0,
-  "market_risk_metric_rub": 6971495266.59,
+  "business_date": "2026-12-02",
+  "total_portfolio_npv_rub": -5199622343323.39,
+  "net_repo_exposure_rub": -47728931709.67,
+  "market_risk_metric_rub": 211075184357.73,
   "stress_multiplier": 1.0,
-  "risk_by_mrm_factor": {},
+  "risk_by_mrm_factor": {
+    "MRM_FACTOR": -54499384095.938
+  },
   "top_books_by_abs_npv": {
-    "RU_Kondor_PM_TERM": -137670367123.48,
-    "RU_Kondor_HEDGE": -119283590542.26,
-    "RU_Kondor_LIQ_RP_NSD": -89968332555.95,
-    "RH_TSY_InternalFunding": 56584192012.65,
-    "SPV_PE_SHUH": -9357334705.13
+    "RU_Kondor_IRB_HDG_IN": -2458255888571.29,
+    "RU_Kondor_FUND_TSY": 1854444356041.27,
+    "RU_Kondor_KASSA_L_CB": -1668569478311.4,
+    "RU_Kondor_LIQ_RP_FKF": -1421068961347.13,
+    "RU_Kondor_CLIENTS_MM": 892129888477.71
   },
   "npv_by_product_type": {
-    "Cash": -172575008419.06,
-    "FXNDF": 2010128233.46,
-    "Equity": -9357334705.13,
-    "PositionCash": -119283590542.26
+    "Cash": -5317543824235.73,
+    "ExternalOTC": -1237590115.19,
+    "FXNDF": -595366320.01,
+    "FXForward": 79595634355.84,
+    "Swap": -3995418959.6,
+    "EquityStructuredOption": -871733343.8,
+    "FXOption": -961178215.69,
+    "Fixed": 1077133509.45,
+    "CapFloor": 374372418.75,
+    "Conditional": -1775731611.71,
+    "Memory": -7267609.14,
+    "CommodityOTCOption2": 2743657854.77,
+    "CommodityForward": 2272058295.6,
+    "PerformanceSwap": 7234340042.71,
+    "FXSwap": 3174457885.28,
+    "MBS": -1099464357.01,
+    "SwapCrossCurrency": 24610010424.79,
+    "Combo": 100925234.57,
+    "CreditDefaultSwap": 21868466.92,
+    "PreciousMetalDepositLease": -1236492.1,
+    "Autocap": -1163342435.82,
+    "CommoditySwap2": -304803302.6,
+    "EquityForward": 8907900278.37,
+    "DPMSwap": -177745092.03,
+    "UNKNOWN": 0.0
   },
   "quality_metrics": {
     "load": {
-      "mode": "fallback_demo",
-      "loaded_tables": 0,
-      "skipped_optional": [
-        "aoa_csa_calypso_contract"
-      ],
-      "missing_sources": [
-        "calypso_live_trades",
-        "calypso_marketdataexportreport_vtb_allcurvesquotes",
-        "calypso_pao_mortage_amortization",
-        "calypso_mrm_qrm_pao_check_livetrades",
-        "calypso_riskmeasure",
-        "calypso_riskmeasureelement",
-        "calypso_rmdataitems",
-        "calypso_repo_trades",
-        "calypso_trade",
-        "calypso_marketdataexportreport_vtb_cmdtycurvesund",
-        "calypso_vtb_securities_positions",
-        "rudata_ratingshistory",
-        "cbonds_trading_grounds",
-        "cbonds_tradings_stocks"
-      ],
-      "date_mismatches": {}
+      "mode": "csv",
+      "loaded_tables": 13,
+      "skipped_optional": [],
+      "missing_sources": [],
+      "date_mismatches": {
+        "calypso_live_trades": [
+          "2024-07-01"
+        ],
+        "calypso_trade": [
+          "2026-02-03"
+        ],
+        "calypso_repo_trades": [
+          "2023-08-31"
+        ],
+        "calypso_vtb_securities_positions": [
+          "2024-07-01"
+        ],
+        "calypso_pao_mortage_amortization": [
+          "2022-07-27"
+        ],
+        "calypso_mrm_qrm_pao_check_livetrades": [
+          "2023-08-31"
+        ],
+        "calypso_riskmeasure": [
+          "20230831"
+        ],
+        "calypso_riskmeasureelement": [
+          "20230831"
+        ],
+        "calypso_rmdataitems": [
+          "20230831"
+        ],
+        "calypso_marketdataexportreport_vtb_allcurvesquotes": [
+          "2022-05-31"
+        ],
+        "rudata_ratingshistory": [
+          "2023-03-11"
+        ]
+      }
     },
     "validate": {
-      "active_trades": 8,
-      "duplicate_keys_skipped": 0,
-      "technical_rows_filtered": 0
+      "active_trades": 15727,
+      "duplicate_keys_skipped": 1152,
+      "technical_rows_filtered": 347,
+      "active_isin_ratings": 4,
+      "risk_sensitivities": 1000
     }
   }
 }

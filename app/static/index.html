@@ -130,16 +130,23 @@ const screens = {
   }},
   run: {title: 'Запуск расчёта', async init() {
     const procs = arr(await api('/processes'));
+    const scens = arr(await api('/scenarios'));
     window._procs = procs;
+    const opts = scens.map(sc => {                 // выпадающий список: группы по сценариям
+      const own = procs.filter(p => p.scenario === sc.id);
+      const items = own.length ? own.map(p => `<option value="${esc(p.id)}">${esc(p.id)} — ${esc(p.name)}</option>`).join('')
+                               : '<option disabled>— расчёт будет добавлен —</option>';
+      return `<optgroup label="Сценарий ${esc(sc.id)} — ${esc(sc.name)}">${items}</optgroup>`;
+    }).join('');
     $('#view').innerHTML = `<div class="card"><h3>Новый запуск</h3><form id="f">
-      <label>Процесс<select id="pid" required>${procs.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select><span class="hint" id="pinfo"></span></label>
+      <label>Процесс<select id="pid" required>${opts}</select><span class="hint" id="pinfo"></span></label>
       <label>Дата расчёта<input type="date" id="bd" required></label>
       <label>Тип запуска<select id="trg"><option value="manual">Ручной</option><option value="scheduled">По регламенту</option></select></label>
       <label>Кто запускает<input id="who" value="analyst-1" required></label>
       <label>Имитировать сбой на этапе<select id="sim"><option value="">не имитировать</option>${['load', 'validate', 'calculate', 'write_staging', 'publish'].map(x => `<option>${x}</option>`).join('')}</select></label>
       <button type="submit">Запустить</button></form><div id="verdict"></div></div>`;
     const n = new Date(); $('#bd').value = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
-    const info = () => { const p = procs.find(x => x.id == $('#pid').value); if (p) $('#pinfo').textContent = `${p.department || ''} · вес ${p.weight ?? '?'} · группа ${p.group ?? '—'} · источники: ${arr(p.sources).join(', ') || '—'}${p.emergency ? ' · аварийный' : ''}`; };
+    const info = () => { const p = procs.find(x => x.id == $('#pid').value); if (p) $('#pinfo').textContent = `Сценарий ${p.scenario} · ${p.department || ''} · вес ${p.weight ?? '?'} · группа ${p.group ?? '—'} · источники: ${arr(p.sources).join(', ') || '—'}${p.emergency ? ' · аварийный' : ''}`; };
     $('#pid').onchange = info; info();
     $('#f').onsubmit = async e => {
       e.preventDefault();
@@ -159,7 +166,7 @@ const screens = {
       ['Запись', x => x.pending_exclusive_update ? '<span class="chip wait">ждёт, пока освободятся читатели</span>' : '—'],
       ['Демо', x => `<button class="sec" data-upd="${esc(x.id)}" data-mode="versioned">Новая версия</button> <button class="sec" data-upd="${esc(x.id)}" data-mode="exclusive">Эксклюзивно</button>
         <select data-st="${esc(x.id)}" aria-label="Статус"><option value="">Статус…</option>${['Готов', 'Обновляется', 'Неполные данные', 'Ошибка'].map(o => `<option>${o}</option>`).join('')}</select>`]
-    ], x => s.some(y => y.demo) ? (x.demo ? 'demo' : 'dim') : '')}</div><p class="hint">Подсвечены источники, на которых построены демо-сценарии (К-02, К-04, К-05); остальные приглушены. «Новая версия» — запущенные расчёты дочитают старые данные. «Эксклюзивно» — обновление ждёт, пока читатели закончат.</p>`);
+    ], x => s.some(y => y.demo) ? (x.demo ? 'demo' : 'dim') : '')}</div><p class="hint">Подсвечены источники, на которых построены демо-сценарии (К-02, К-04, К-05); остальные таблицы из data приглушены. «Новая версия» — запущенные расчёты дочитают старые данные. «Эксклюзивно» — обновление ждёт, пока читатели закончат.</p>`);
   }},
   res: {title: 'Результаты и журнал', async poll() {
     const [res, aud] = await Promise.all([api('/results'), api('/audit?limit=200')]);
@@ -190,7 +197,7 @@ let cur = null, inited = false;
 async function tick() {
   try {
     const h = await api('/health');
-    if (!Object.keys(PROCS).length) arr(await api('/processes')).forEach(p => PROCS[p.id] = p.name);
+    if (!Object.keys(PROCS).length) arr(await api('/processes')).forEach(p => PROCS[p.id] = `${p.id} · ${p.name} (сценарий ${p.scenario})`);
     $('#health').innerHTML = `<i class="dot up"></i>сервер: ${esc(h.ok === false ? 'ошибка' : 'на связи')}`;
     const s = screens[cur];
     if (!inited && s.init) { await s.init(); inited = true; } else if (s.poll) await s.poll();

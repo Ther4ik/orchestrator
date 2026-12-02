@@ -1,0 +1,55 @@
+{
+  "process_id": "MR-01",
+  "scenario": "B_INTERNAL_MODELS",
+  "mode": "DAILY_VAR_99",
+  "business_date": "2023-08-31",
+  "total_portfolio_npv_rub": -299205805432.99,
+  "net_repo_exposure_rub": 0.0,
+  "market_risk_metric_rub": 6971495266.59,
+  "stress_multiplier": 1.0,
+  "risk_by_mrm_factor": {},
+  "top_books_by_abs_npv": {
+    "RU_Kondor_PM_TERM": -137670367123.48,
+    "RU_Kondor_HEDGE": -119283590542.26,
+    "RU_Kondor_LIQ_RP_NSD": -89968332555.95,
+    "RH_TSY_InternalFunding": 56584192012.65,
+    "SPV_PE_SHUH": -9357334705.13
+  },
+  "npv_by_product_type": {
+    "Cash": -172575008419.06,
+    "FXNDF": 2010128233.46,
+    "Equity": -9357334705.13,
+    "PositionCash": -119283590542.26
+  },
+  "quality_metrics": {
+    "load": {
+      "mode": "fallback_demo",
+      "loaded_tables": 0,
+      "skipped_optional": [
+        "aoa_csa_calypso_contract"
+      ],
+      "missing_sources": [
+        "calypso_live_trades",
+        "calypso_marketdataexportreport_vtb_allcurvesquotes",
+        "calypso_pao_mortage_amortization",
+        "calypso_mrm_qrm_pao_check_livetrades",
+        "calypso_riskmeasure",
+        "calypso_riskmeasureelement",
+        "calypso_rmdataitems",
+        "calypso_repo_trades",
+        "calypso_trade",
+        "calypso_marketdataexportreport_vtb_cmdtycurvesund",
+        "calypso_vtb_securities_positions",
+        "rudata_ratingshistory",
+        "cbonds_trading_grounds",
+        "cbonds_tradings_stocks"
+      ],
+      "date_mismatches": {}
+    },
+    "validate": {
+      "active_trades": 8,
+      "duplicate_keys_skipped": 0,
+      "technical_rows_filtered": 0
+    }
+  }
+}

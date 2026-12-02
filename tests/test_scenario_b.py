@@ -12,7 +12,7 @@ from app.scenario_b import ScenarioBEngine
 def test_scenario_b_engine_direct(tmp_path: Path):
     engine = ScenarioBEngine(data_dir=str(tmp_path))
     engine.load("2023-08-31")
-    assert "aoa_csa_calypso_contract" in engine.quality_metrics["load"]["skipped_optional"]
+    assert engine.quality_metrics["load"]["skipped_optional"] == []   # необязательных источников нет
 
     engine.validate()
     assert engine.quality_metrics["validate"]["active_trades"] > 0

@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .catalog import DEMO_SOURCES, PROCESSES, STAGES
+from .catalog import DEMO_SOURCES, PROCESSES, SCENARIOS, STAGES
 from .models import SourceStatus, Status, Trigger
 from .orchestrator import Orchestrator
 from .runner import SimulatedRunner
@@ -53,8 +53,16 @@ async def health():
 @app.get("/processes")
 async def processes():
     return [{"id": p.id, "name": p.name, "department": p.department, "schedule": p.schedule, "mode": p.mode,
-             "weight": p.weight.name, "group": p.group, "sources": list(p.sources), "emergency": p.emergency}
+             "weight": p.weight.name, "group": p.group, "sources": list(p.sources), "emergency": p.emergency,
+             "scenario": p.scenario, "scenario_name": SCENARIOS[p.scenario]["name"]}
             for p in PROCESSES.values()]
+
+
+@app.get("/scenarios")
+async def scenarios():
+    return [{"id": sid, "name": sc["name"], "available": sc["available"],
+             "processes": [p.id for p in PROCESSES.values() if p.scenario == sid]}
+            for sid, sc in SCENARIOS.items()]
 
 
 @app.get("/sources")

@@ -1,12 +1,10 @@
-"""Исполнение расчётов (asyncio): Сценарий Б (MR-01, MR-08) + имитация для остальных процессов."""
+"""Исполнение расчётов (asyncio): сценарий 2 (MR-01, MR-08) считается по таблицам из data/."""
 import asyncio
 
 from .catalog import STAGES
 from .models import Status, Task
 from .orchestrator import Orchestrator
 from .scenario_b import ScenarioBEngine
-
-SCENARIO_B_PROCESSES = {"MR-01", "MR-08"}
 
 
 class SimulatedRunner:
@@ -21,7 +19,7 @@ class SimulatedRunner:
 
     async def _run(self, task_id: str):
         task = self.orch.get(task_id)
-        engine = ScenarioBEngine(data_dir=self.data_dir) if task.process_id in SCENARIO_B_PROCESSES else None
+        engine = ScenarioBEngine(data_dir=self.data_dir)
         staged_file = ""
 
         try:
@@ -33,19 +31,17 @@ class SimulatedRunner:
                     self.orch.fail(task_id, f"Имитация сбоя на этапе «{stage}» (обрыв соединения с БД)")
                     return
 
-                # Реальный расчёт для Сценария Б (Внутренние модели: MR-01, MR-08)
-                if engine is not None:
-                    b_date = task.business_date.isoformat()
-                    if stage == "load":
-                        engine.load(b_date)
-                    elif stage == "validate":
-                        engine.validate()
-                    elif stage == "calculate":
-                        engine.calculate(task.process_id, b_date)
-                    elif stage == "write_staging":
-                        staged_file = engine.write_staging(task.staging, task.id)
-                    elif stage == "publish":
-                        engine.publish(staged_file)
+                b_date = task.business_date.isoformat()
+                if stage == "load":
+                    engine.load(b_date)
+                elif stage == "validate":
+                    engine.validate()
+                elif stage == "calculate":
+                    engine.calculate(task.process_id, b_date)
+                elif stage == "write_staging":
+                    staged_file = engine.write_staging(task.staging, task.id)
+                elif stage == "publish":
+                    engine.publish(staged_file)
 
                 self.orch.report_progress(task_id, stage, i / len(STAGES))
             self.orch.complete(task_id)

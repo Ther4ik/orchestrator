@@ -1,4 +1,4 @@
-"""Сценарий Б: Расчёт рыночного риска торговой книги по внутренним моделям (MR-01, MR-08)."""
+"""Сценарий 2: расчёт рыночного риска торговой книги по внутренним моделям (MR-01, MR-08)."""
 import csv
 import json
 import os
@@ -6,25 +6,10 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-# Источники Сценария Б из таблицы «Внутренние модели»
-# True = обязательный (+), False = необязательный (пропускается)
-SCENARIO_B_SOURCES: Dict[str, bool] = {
-    "aoa_csa_calypso_contract": False,
-    "calypso_live_trades": True,
-    "calypso_marketdataexportreport_vtb_allcurvesquotes": True,
-    "calypso_pao_mortage_amortization": True,
-    "calypso_mrm_qrm_pao_check_livetrades": True,
-    "calypso_riskmeasure": True,
-    "calypso_riskmeasureelement": True,
-    "calypso_rmdataitems": True,
-    "calypso_repo_trades": True,
-    "calypso_trade": True,
-    "calypso_marketdataexportreport_vtb_cmdtycurvesund": True,
-    "calypso_vtb_securities_positions": True,
-    "rudata_ratingshistory": True,
-    "cbonds_trading_grounds": True,
-    "cbonds_tradings_stocks": True,
-}
+from .catalog import SOURCES
+
+# Источники — только таблицы из data/ (см. SOURCES в app/catalog.py); все обязательные.
+SCENARIO_B_SOURCES: Dict[str, bool] = {src: True for src in SOURCES}
 
 # Эталонный набор сделок из реальных выгрузок Calypso (используется как fallback,
 # если CSV-файлы не смонтированы при запуске CI/автотестов)

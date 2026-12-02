@@ -139,7 +139,7 @@ const screens = {
       <label>Имитировать сбой на этапе<select id="sim"><option value="">не имитировать</option>${['load', 'validate', 'calculate', 'write_staging', 'publish'].map(x => `<option>${x}</option>`).join('')}</select></label>
       <button type="submit">Запустить</button></form><div id="verdict"></div></div>`;
     const n = new Date(); $('#bd').value = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
-    const info = () => { const p = procs.find(x => x.id == $('#pid').value); if (p) $('#pinfo').textContent = `${p.department || ''} · вес ${p.weight ?? '?'} · группа ${p.group ?? '—'} · источники: ${arr(p.sources).join(', ') || '—'}${p.emergency ? ' · аварийный' : ''}`; };
+    const info = () => { const p = procs.find(x => x.id == $('#pid').value); if (p) $('#pinfo').textContent = `Сценарий ${p.scenario} · ${p.department || ''} · вес ${p.weight ?? '?'} · группа ${p.group ?? '—'}${p.emergency ? ' · аварийный' : ''}`; };
     $('#pid').onchange = info; info();
     $('#f').onsubmit = async e => {
       e.preventDefault();

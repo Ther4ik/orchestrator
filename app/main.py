@@ -1,4 +1,5 @@
 """REST API. Запуск:  uvicorn app.main:app --reload   (документация: http://localhost:8000/docs)"""
+import json
 from datetime import date
 from pathlib import Path
 from typing import Optional
@@ -100,6 +101,23 @@ async def get_task(task_id: str):
         return _task(orch.get(task_id))
     except KeyError:
         raise HTTPException(404, "Задача не найдена")
+
+
+@app.get("/tasks/{task_id}/result")
+async def task_result(task_id: str):
+    """Итоги расчёта (JSON из staging задачи). Есть только у успешно завершённой задачи; файл зависит от сценария."""
+    try:
+        task = orch.get(task_id)
+    except KeyError:
+        raise HTTPException(404, "Задача не найдена")
+    if task.status != Status.SUCCESS:
+        raise HTTPException(409, f"Результат есть только у успешной задачи (сейчас: «{task.status.value}»)")
+    name = SCENARIOS[PROCESSES[task.process_id].scenario]["result_file"]
+    path = Path(task.staging or f"staging/{task.id}") / name
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise HTTPException(404, f"Файл результата не найден: {path}")
 
 
 @app.post("/tasks/{task_id}/cancel")

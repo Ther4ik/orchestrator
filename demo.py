@@ -13,6 +13,7 @@ D2 = date(2026, 11, 22)
 async def main():
     orch = Orchestrator()
     SimulatedRunner(orch, step_seconds=0.2)
+    orch.submit("BR-01", D, Trigger.SCHEDULED, "scheduler")           # сценарий 1: брокерский риск
     orch.submit("MR-01", D, Trigger.SCHEDULED, "scheduler")           # сценарий 2: плановый VaR
     orch.submit("MR-01", D, Trigger.MANUAL, "ivanov")                  # К-01: дубль -> отклонён
     orch.submit("MR-08", D, Trigger.MANUAL, "petrov")                  # К-07: экстренный стресс-тест, тяжёлый

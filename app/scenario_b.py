@@ -6,10 +6,10 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from .catalog import SOURCES
+from .catalog import SCENARIO_B_TABLES
 
-# Источники — только таблицы из data/ (см. SOURCES в app/catalog.py); все обязательные.
-SCENARIO_B_SOURCES: Dict[str, bool] = {src: True for src in SOURCES}
+# Источники — только таблицы из data/ (см. SCENARIO_B_TABLES в app/catalog.py); все обязательные.
+SCENARIO_B_SOURCES: Dict[str, bool] = {src: True for src in SCENARIO_B_TABLES}
 
 # Эталонный набор сделок из реальных выгрузок Calypso (используется как fallback,
 # если CSV-файлы не смонтированы при запуске CI/автотестов)

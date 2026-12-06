@@ -4,10 +4,12 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from app.catalog import DEMO_SOURCES, PROCESSES, SCENARIOS, SOURCES, STAGES, Weight
+from app.catalog import (DEMO_SOURCES, PROCESSES, SCENARIO_A_TABLES, SCENARIO_B_TABLES, SCENARIOS, SOURCES,
+                         STAGES, Weight)
 from app.models import SourceStatus, Status, Trigger
 from app.orchestrator import Limits, Orchestrator
-from app.scenario_b import ScenarioBEngine
+from app.scenario_a import SCENARIO_A_SOURCES
+from app.scenario_b import SCENARIO_B_SOURCES, ScenarioBEngine
 
 D = date(2026, 11, 23)
 D2 = date(2026, 11, 22)
@@ -19,26 +21,41 @@ S_QUOTES = "calypso_marketdataexportreport_vtb_allcurvesquotes"
 
 
 class Catalog(unittest.TestCase):
-    def test_only_scenario_2_processes(self):
-        self.assertEqual(set(PROCESSES), {"MR-01", "MR-08"})
-        self.assertTrue(all(p.scenario == 2 for p in PROCESSES.values()))
+    def test_processes_by_scenario(self):
+        self.assertEqual(set(PROCESSES), {"BR-01", "MR-01", "MR-08"})
+        self.assertEqual(PROCESSES["BR-01"].scenario, 1)
+        self.assertEqual({PROCESSES["MR-01"].scenario, PROCESSES["MR-08"].scenario}, {2})
 
     def test_scenarios_listed(self):
         self.assertEqual(set(SCENARIOS), {1, 2})
-        self.assertFalse(SCENARIOS[1]["available"])   # брокерский сценарий будет добавлен позже
-        self.assertTrue(SCENARIOS[2]["available"])
+        self.assertTrue(SCENARIOS[1]["available"] and SCENARIOS[2]["available"])
+        self.assertNotEqual(SCENARIOS[1]["result_file"], SCENARIOS[2]["result_file"])
         self.assertTrue(all(p.scenario in SCENARIOS and SCENARIOS[p.scenario]["available"] for p in PROCESSES.values()))
 
     def test_every_source_is_used_by_some_process(self):
         used = {s for p in PROCESSES.values() for s in p.sources}
         self.assertEqual(used, set(SOURCES))
 
-    def test_every_source_is_a_table_from_data(self):
+    def test_catalog_tables_match_engines(self):          # каталог и движки не должны разойтись
+        self.assertEqual(set(SCENARIO_A_TABLES), set(SCENARIO_A_SOURCES))
+        self.assertEqual(set(SCENARIO_B_TABLES), set(SCENARIO_B_SOURCES))
+        self.assertEqual(set(PROCESSES["BR-01"].sources), set(SCENARIO_A_TABLES))
+        self.assertEqual(set(PROCESSES["MR-01"].sources), set(SCENARIO_B_TABLES))
+
+    def _missing_in_data(self, tables):
         data = Path(__file__).resolve().parent.parent / "data"
         if not data.exists():
             self.skipTest("папка data/ не смонтирована")
         engine = ScenarioBEngine(data_dir=str(data))
-        missing = [s for s in SOURCES if engine._find_csv_file(s) is None]
+        return [s for s in tables if engine._find_csv_file(s) is None]
+
+    def test_scenario_2_sources_are_tables_from_data(self):
+        self.assertEqual(self._missing_in_data(SCENARIO_B_TABLES), [])
+
+    def test_scenario_1_sources_are_tables_from_data(self):
+        missing = self._missing_in_data(SCENARIO_A_TABLES)
+        if len(missing) == len(SCENARIO_A_TABLES) - 1 and "cbonds_tradings_stocks" not in missing:
+            self.skipTest(f"в data/ пока нет таблиц сценария 1: {missing}. Добавьте CSV, и расчёт BR-01 заработает")
         self.assertEqual(missing, [])
 
     def test_demo_sources_exist(self):
@@ -110,6 +127,23 @@ class Scenarios(unittest.TestCase):
         b, _ = self.o.submit("MR-08", D, MAN)        # общие таблицы — чтение совместимо
         self.assertEqual((a.status, b.status), (Status.RUNNING, Status.RUNNING))
         self.assertNotEqual(a.staging, b.staging)
+
+    def test_k03_scenario_1_and_2_run_in_parallel(self):
+        a, _ = self.o.submit("BR-01", D, AUTO)       # сценарий 1
+        b, _ = self.o.submit("MR-01", D, AUTO)       # сценарий 2: общая только cbonds_tradings_stocks (чтение + чтение)
+        c, _ = self.o.submit("MR-08", D, MAN)
+        self.assertEqual((a.status, b.status, c.status), (Status.RUNNING,) * 3)
+        self.assertEqual(self.o.load()["load"], 8)   # 2 + 2 + 4
+
+    def test_k02_exclusive_update_of_shared_table_waits_for_both_scenarios(self):
+        a, _ = self.o.submit("BR-01", D, AUTO)
+        b, _ = self.o.submit("MR-01", D, AUTO)
+        res = self.o.update_source("cbonds_tradings_stocks", "exclusive")
+        self.assertFalse(res["applied"])
+        self.o.complete(a.id)
+        self.assertEqual(self.o.sources["cbonds_tradings_stocks"].version, 1)   # MR-01 ещё читает
+        self.o.complete(b.id)
+        self.assertEqual(self.o.sources["cbonds_tradings_stocks"].version, 2)
 
     def test_k03_batch_no_deadlock_everything_finishes(self):
         tasks = []

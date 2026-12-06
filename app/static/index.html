@@ -52,6 +52,10 @@ tr.dim td{opacity:.55}tr.dim:hover td{opacity:1}
 #drawer{position:fixed;top:0;right:0;width:min(440px,100%);height:100vh;background:#fff;border-left:1px solid var(--line);box-shadow:-8px 0 24px #0002;padding:20px;overflow:auto;transform:translateX(105%);transition:transform .25s}
 #drawer.open{transform:none}
 dl{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;margin:0}dt{color:var(--mute)}dd{margin:0;word-break:break-word}
+.kpi{background:var(--run-bg);border-radius:10px;padding:14px 16px;margin:12px 0}.kpi b{display:block;font-size:26px;line-height:1.2}.kpi span{color:var(--mute);font-size:13px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}.kpis div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.kpis b{display:block;font-size:16px}.kpis span{color:var(--mute);font-size:12.5px}
+.rt{width:100%;border-collapse:collapse;margin:6px 0 14px}.rt td{padding:5px 0;border-bottom:1px solid var(--line);word-break:break-word}.rt td:last-child{text-align:right;white-space:nowrap;padding-left:12px}.rt .hint{display:block}
+#drawer h4{margin:16px 0 4px}
 .err{color:var(--bad);font-weight:500}.empty{color:var(--mute);padding:8px 0}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;z-index:9}
 @media(max-width:760px){body{grid-template-columns:1fr}nav{position:static;height:auto;display:flex;flex-wrap:wrap;gap:4px}nav h1{width:100%;margin-bottom:6px}main{padding:16px}}
@@ -125,14 +129,21 @@ const screens = {
       ['ID', t => esc(tid(t))], ['Процесс', t => esc(pname(t))], ['Дата', t => esc(t.business_date)],
       ['Статус', t => chip(t.status) + (Object.keys(t.newer_versions_available || {}).length ? ' <span class="chip wait" title="' + esc(JSON.stringify(t.newer_versions_available)) + '">источник обновился</span>' : '')],
       ['Этап', t => esc(t.stage)], ['Прогресс', t => `<div class="prog"><i style="width:${pct(t.progress)}%"></i></div>`], ['Приоритет', t => esc(t.priority)],
-      ['', t => { const on = /ожидает|Выполняется/.test(t.status); return `<button class="dng" data-cancel="${esc(tid(t))}" ${on ? '' : 'disabled'}>Отменить</button> <button class="sec" data-retry="${esc(tid(t))}" ${on ? 'disabled' : ''}>Повторить</button>`; }]
+      ['', t => `<button class="sec" data-result="${esc(tid(t))}" ${t.status === 'Успешно' ? '' : 'disabled'}>Результат</button>`]
     ])}</div>`);
   }},
   run: {title: 'Запуск расчёта', async init() {
     const procs = arr(await api('/processes'));
+    const scens = arr(await api('/scenarios'));
     window._procs = procs;
+    const opts = scens.map(sc => {                 // выпадающий список: группы по сценариям
+      const own = procs.filter(p => p.scenario === sc.id);
+      const items = own.length ? own.map(p => `<option value="${esc(p.id)}">${esc(p.id)} — ${esc(p.name)}</option>`).join('')
+                               : '<option disabled>— расчёт будет добавлен —</option>';
+      return `<optgroup label="Сценарий ${esc(sc.id)} — ${esc(sc.name)}">${items}</optgroup>`;
+    }).join('');
     $('#view').innerHTML = `<div class="card"><h3>Новый запуск</h3><form id="f">
-      <label>Процесс<select id="pid" required>${procs.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select><span class="hint" id="pinfo"></span></label>
+      <label>Процесс<select id="pid" required>${opts}</select><span class="hint" id="pinfo"></span></label>
       <label>Дата расчёта<input type="date" id="bd" required></label>
       <label>Тип запуска<select id="trg"><option value="manual">Ручной</option><option value="scheduled">По регламенту</option></select></label>
       <label>Кто запускает<input id="who" value="analyst-1" required></label>
@@ -172,9 +183,65 @@ const screens = {
 };
 
 /* ---------- Карточка задачи ---------- */
-let openTask = null;
+let openTask = null, openView = 'task';
+const rub = n => { const a = Math.abs(n), f = (v, u) => (v).toLocaleString('ru-RU', {maximumFractionDigits: 2}) + ' ' + u;
+  return a >= 1e9 ? f(n / 1e9, 'млрд ₽') : a >= 1e6 ? f(n / 1e6, 'млн ₽') : f(n, '₽'); };
+const num = n => Number(n).toLocaleString('ru-RU');
+const rtable = (obj, skipZero, labels, fmt = rub) => { const rows = Object.entries(obj || {}).filter(([, v]) => !(skipZero && !v)).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  return rows.length ? `<table class="rt">${rows.map(([k, v]) => `<tr><td>${esc((labels && labels[k]) || k)}</td><td>${fmt(v)}</td></tr>`).join('')}</table>` : '<div class="empty">Нет данных</div>'; };
+const kpi = (label, value) => `<div class="kpi"><span>${label}</span><b>${value}</b></div>`;
+const kpis = items => `<div class="kpis">${items.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('')}</div>`;
+const A_STATUS = {OK: 'В норме', STRESS_WARNING: 'Предупреждение по стрессу', MARGIN_CALL: 'Маржин-колл', FORCE_CLOSE: 'Принудительное закрытие'};
+const A_CLASS = {stock: 'Акции', currency: 'Валюта', commodity: 'Товары', index: 'Индексы'};
+
+function resultA(r) {   // сценарий 1: брокерский бизнес (broker_risk_result.json)
+  const q = r.quality_metrics || {}, ld = q.load || {}, ly = q.layout || {};
+  const top = arr(r.top_accounts_by_shortfall).filter(a => a.shortfall > 0);
+  const mism = Object.keys(ld.date_mismatches || {}).length;
+  return kpi('Метрика рыночного риска (ГО по модели + потери в стрессе)', rub(r.market_risk_metric_rub))
+    + kpis([['Требуемое ГО по модели', rub(r.total_required_margin_rub)], ['Потери в стрессе', rub(r.total_stress_loss_rub)],
+            ['Дефицит обеспечения', rub(r.total_shortfall_rub)], ['Объём позиций', rub(r.total_gross_value_rub)]])
+    + `<p class="hint">Счетов: ${num(r.accounts)} · позиций: ${num(r.positions)} · счетов с концентрацией: ${num(r.concentration_alerts)}</p>`
+    + `<h4>Счета по статусам</h4>${rtable(r.accounts_by_status, false, A_STATUS, num)}`
+    + `<h4>Требуемое ГО по классам активов</h4>${rtable(r.required_margin_by_asset_class, true, A_CLASS)}`
+    + `<h4>Счета с наибольшим дефицитом</h4>` + (top.length
+        ? `<table class="rt">${top.map(a => `<tr><td>${esc(a.account)}<span class="hint">${esc(A_STATUS[a.status] || a.status)} · покрытие ${a.coverage_k ?? '—'}</span></td><td>${rub(a.shortfall)}</td></tr>`).join('')}</table>`
+        : '<div class="empty">Дефицита нет</div>')
+    + `<h4>Качество данных</h4><dl><dt>Данные</dt><dd>${ld.mode === 'csv' ? 'таблицы CSV' : 'запасной демо-набор (CSV не найдены)'}</dd>
+        <dt>Загружено таблиц</dt><dd>${esc(ld.loaded_tables ?? '—')}${arr(ld.missing_optional).length ? ' · нет необязательных: ' + esc(arr(ld.missing_optional).join(', ')) : ''}</dd>
+        <dt>Позиций: в источнике / в расчёте</dt><dd>${esc(ly.positions_in ?? '—')} / ${esc(ly.positions_used ?? r.positions)}</dd>
+        <dt>Дубли / нулевые пропущены</dt><dd>${esc(ly.duplicates_skipped ?? '—')} / ${esc(ly.zero_net_skipped ?? '—')}</dd>
+        <dt>Просроченных контрактов</dt><dd>${esc(ly.expired_flagged ?? '—')}</dd></dl>`
+    + (r.accounts_with_synthetic_funds ? `<p class="hint">Внимание: у ${num(r.accounts_with_synthetic_funds)} из ${num(r.accounts)} счетов средства клиента не найдены в таблице клиентов и оценены синтетически, это влияет на статусы.</p>` : '')
+    + (mism ? `<p class="hint">Внимание: в ${mism} из ${esc(ld.loaded_tables)} таблиц даты в данных не совпадают с датой расчёта.</p>` : '');
+}
+
+function resultB(r) {   // сценарий 2: торговая книга (market_risk_result.json); MR-01 — VaR, MR-08 — стресс-тест
+  const q = r.quality_metrics || {}, ld = q.load || {}, vd = q.validate || {};
+  const stress = r.mode === 'STRESS_TEST', mism = Object.keys(ld.date_mismatches || {}).length;
+  return kpi(stress ? 'Стресс-метрика рыночного риска (множитель ×' + esc(r.stress_multiplier) + ')' : 'Метрика рыночного риска (VaR 99%)', rub(r.market_risk_metric_rub))
+    + kpis([['Стоимость портфеля (NPV)', rub(r.total_portfolio_npv_rub)], ['Чистая позиция по РЕПО', rub(r.net_repo_exposure_rub)]])
+    + `<h4>Топ-5 книг по размеру позиции</h4>${rtable(r.top_books_by_abs_npv)}`
+    + `<h4>Стоимость по типам продуктов</h4>${rtable(r.npv_by_product_type, true)}`
+    + `<h4>Качество данных</h4><dl><dt>Загружено таблиц</dt><dd>${esc(ld.loaded_tables ?? '—')}${arr(ld.missing_sources).length ? ' · не найдены: ' + esc(arr(ld.missing_sources).join(', ')) : ''}</dd>
+        <dt>Активных сделок</dt><dd>${esc(vd.active_trades ?? '—')}</dd>
+        <dt>Дубли пропущены</dt><dd>${esc(vd.duplicate_keys_skipped ?? '—')}</dd>
+        <dt>Технических строк отфильтровано</dt><dd>${esc(vd.technical_rows_filtered ?? '—')}</dd></dl>`
+    + (mism ? `<p class="hint">Внимание: в ${mism} из ${esc(ld.loaded_tables)} таблиц даты в данных не совпадают с датой расчёта.</p>` : '');
+}
+
+async function showResult(id) {
+  openTask = id; openView = 'result'; $('#drawer').classList.add('open');
+  const close = () => { openTask = null; $('#drawer').classList.remove('open'); };
+  try {
+    const r = await api(`/tasks/${id}/result`);
+    $('#drawer').innerHTML = `<button class="sec" id="x">Закрыть</button><h3>Результат · задача ${esc(id)}</h3>
+      <p>${esc(PROCS[r.process_id] || r.process_id)} · дата расчёта ${esc(r.business_date)}</p>${r.scenario === 'A_BROKER' ? resultA(r) : resultB(r)}`;
+    $('#x').onclick = close;
+  } catch (e) { $('#drawer').innerHTML = `<button class="sec" id="x">Закрыть</button><p class="err">${esc(e.message)}</p>`; $('#x').onclick = close; }
+}
 async function showTask(id) {
-  openTask = id; $('#drawer').classList.add('open');
+  openTask = id; openView = 'task'; $('#drawer').classList.add('open');
   try {
     const t = await api('/tasks/' + id);
     const f = [['Статус', chip(t.status)], ['Этап', esc(t.stage)], ['Прогресс', pct(t.progress) + '%'], ['Попытка', esc(t.attempt)], ['Повтор задачи', esc(t.retry_of ?? '—')],
@@ -194,7 +261,7 @@ async function tick() {
     $('#health').innerHTML = `<i class="dot up"></i>сервер: ${esc(h.ok === false ? 'ошибка' : 'на связи')}`;
     const s = screens[cur];
     if (!inited && s.init) { await s.init(); inited = true; } else if (s.poll) await s.poll();
-    if (openTask) showTask(openTask);
+    if (openTask && openView === 'task') showTask(openTask);   // результат не перерисовываем по таймеру
   } catch (e) {
     $('#health').innerHTML = '<i class="dot"></i>нет связи с бэкендом';
     if (!screens[cur].init) $('#view').innerHTML = `<div class="card err">Не удаётся получить данные: ${esc(e.message)}. Проверьте, что бэкенд запущен${API ? ' на ' + esc(API) : ''}.</div>`;
@@ -209,11 +276,10 @@ function route() {
 }
 addEventListener('hashchange', route);
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-cancel],[data-retry],[data-upd]'), row = e.target.closest('tr');
+  const b = e.target.closest('[data-result],[data-upd]'), row = e.target.closest('tr');
   if (b) {
     const d = b.dataset;
-    if (d.cancel) act(() => api(`/tasks/${d.cancel}/cancel`, 'POST'));
-    if (d.retry) act(() => api(`/tasks/${d.retry}/retry`, 'POST'));
+    if (d.result) showResult(d.result);
     if (d.upd) act(() => api(`/sources/${d.upd}/update`, 'POST', {mode: d.mode}));
   } else if (row && cur === 'dash' && row.cells.length > 4) showTask(row.cells[0].textContent);
 });

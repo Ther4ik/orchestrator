@@ -1,10 +1,13 @@
-"""Исполнение расчётов (asyncio): сценарий 2 (MR-01, MR-08) считается по таблицам из data/."""
+"""Исполнение расчётов (asyncio): движок выбирается по сценарию процесса (1 — app/scenario_a.py, 2 — app/scenario_b.py)."""
 import asyncio
 
-from .catalog import STAGES
+from .catalog import PROCESSES, STAGES
 from .models import Status, Task
 from .orchestrator import Orchestrator
+from .scenario_a import ScenarioAEngine
 from .scenario_b import ScenarioBEngine
+
+ENGINES = {1: ScenarioAEngine, 2: ScenarioBEngine}   # номер сценария -> класс движка (общий интерфейс этапов)
 
 
 class SimulatedRunner:
@@ -19,7 +22,7 @@ class SimulatedRunner:
 
     async def _run(self, task_id: str):
         task = self.orch.get(task_id)
-        engine = ScenarioBEngine(data_dir=self.data_dir)
+        engine = ENGINES[PROCESSES[task.process_id].scenario](data_dir=self.data_dir)
         staged_file = ""
 
         try:

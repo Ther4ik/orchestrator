@@ -1,94 +1,71 @@
-"""Справочники оркестратора: сценарии, процессы, источники данных (таблицы из папки data/).
+"""Процессы и исходные поставки. Ключи словаря совпадают с таблицами SQLite."""
+STAGES = ("load", "layout", "calculate", "write_staging", "publish")
+QUOTA = 2
 
-Сценарии кейса:
-  1 — расчёт рыночных рисков брокерского бизнеса по внутренней методологии (BR-01, движок app/scenario_a.py);
-  2 — расчёт рыночного риска торговой книги по внутренним моделям (MR-01 VaR, MR-08 стресс-тест, app/scenario_b.py).
-
-Вес, группа и признак «экстренный» — проектные допущения (см. К-01, К-07 в описании конфликтов).
-Источники данных — только CSV-таблицы из data/: id источника = имя таблицы (имя файла без даты и расширения).
-"""
-from dataclasses import dataclass
-from enum import Enum
-
-
-STAGES = ("load", "validate", "calculate", "write_staging", "publish")   # этапы расчёта
-
-
-class Weight(int, Enum):
-    LIGHT = 1
-    MEDIUM = 2
-    HEAVY = 4
-
-
-# Сценарии кейса. available=False — сценарий показан в списке, но запускать его нельзя.
-# result_file — имя JSON с итогами расчёта в staging задачи (его отдаёт GET /tasks/{id}/result).
-SCENARIOS: dict = {
-    1: {"name": "Расчёт рыночных рисков брокерского бизнеса по внутренней методологии", "available": True,
-        "result_file": "broker_risk_result.json"},
-    2: {"name": "Расчёт рыночного риска торговой книги по внутренним моделям", "available": True,
-        "result_file": "market_risk_result.json"},
+A_SOURCES = (
+    "olb_rtsposition", "olb_rtsclients", "olb_rtscontract", "olb_rtsparameters",
+    "cbonds_tradings_stocks",
+)
+B_SOURCES = (
+    "calypso_live_trades", "calypso_trade", "calypso_rmdataitems", "calypso_repo_trades",
+    "rudata_ratingshistory", "calypso_mrm_qrm_pao_check_livetrades", "calypso_riskmeasure",
+    "calypso_riskmeasureelement", "calypso_pao_mortage_amortization",
+    "calypso_marketdataexportreport_vtb_allcurvesquotes", "calypso_vtb_securities_positions",
+    "cbonds_trading_grounds",
+)
+PROCESSES = {
+    "A": ("Обеспечение клиентов", "A", A_SOURCES),
+    "B_DAILY_VAR_99": ("Дневной VaR 99%", "B", B_SOURCES),
+    "B_STRESS_TEST": ("Стресс-тест торговой книги", "B", B_SOURCES),
+}
+REQUIRED = {"A": A_SOURCES[:2], "B": ("calypso_live_trades", "calypso_rmdataitems")}
+# Столбцы модели, контрольных связей и даты срезов. Остальные поля остаются в raw_row.
+FIELDS = {
+    "olb_rtsposition": "account instr_short cur_net price market_risk market_risk1 market_risk2 lk1 lk2 mat_date actualdate plan_net_pos_est",
+    "olb_rtsclients": "account open_pos_limit actualdate",
+    "olb_rtscontract": "instr_short base_a_group descrip go_buy go_sell actualdate",
+    "olb_rtsparameters": "short_isin actualdate currency",
+    "cbonds_tradings_stocks": "change_30_day overturn_rur trading_date",
+    "calypso_live_trades": "trade_id product_type tradestatus book counterparty_attribute_inn pricer_npv_rub_cbr_amt value_date",
+    "calypso_trade": "id ispositionid productfamily tradestatus value_date",
+    "calypso_rmdataitems": "value valuedate tradeid elementid reportref",
+    "calypso_repo_trades": "trade_id book repo_reverse repo_current_principal coll_value value_date",
+    "rudata_ratingshistory": "inn rating_agency last change dt last_dt is_credit_rating is_archive",
+    "calypso_mrm_qrm_pao_check_livetrades": "trade_id tradestatus value_date",
+    "calypso_riskmeasure": "report oper_date",
+    "calypso_riskmeasureelement": "id oper_date",
+    "calypso_pao_mortage_amortization": "value_date",
+    "calypso_marketdataexportreport_vtb_allcurvesquotes": "value_date",
+    "calypso_vtb_securities_positions": "value_date",
+    "cbonds_trading_grounds": "id operdate",
+}
+# Отсутствие этих полей делает поставку непригодной. Остальные столбцы нужны для контроля.
+MODEL_FIELDS = {
+    "olb_rtsposition": FIELDS["olb_rtsposition"],
+    "olb_rtsclients": "account open_pos_limit",
+    "olb_rtscontract": "instr_short base_a_group descrip go_buy go_sell",
+    "cbonds_tradings_stocks": "change_30_day overturn_rur",
+    "calypso_live_trades": FIELDS["calypso_live_trades"],
+    "calypso_trade": "id ispositionid productfamily tradestatus",
+    "calypso_rmdataitems": "value valuedate",
+    "calypso_repo_trades": "trade_id book repo_reverse repo_current_principal coll_value",
+    "rudata_ratingshistory": FIELDS["rudata_ratingshistory"],
+    "calypso_mrm_qrm_pao_check_livetrades": "trade_id tradestatus",
+}
+DATE_COLUMNS = {
+    **dict.fromkeys(A_SOURCES[:4], "actualdate"),
+    "cbonds_tradings_stocks": "trading_date",
+    **dict.fromkeys((B_SOURCES[0], B_SOURCES[1], B_SOURCES[3], B_SOURCES[5], *B_SOURCES[8:11]), "value_date"),
+    "calypso_rmdataitems": "valuedate",
+    "rudata_ratingshistory": "dt",
+    "calypso_riskmeasure": "oper_date",
+    "calypso_riskmeasureelement": "oper_date",
+    "cbonds_trading_grounds": "operdate",
+}
+ALIASES = {
+    "calypso_rmdataitems": "calypso_rmdataitems_0918",
+    "calypso_riskmeasure": "calypso_riskmeasure_0918",
+    "calypso_riskmeasureelement": "calypso_riskmeasureelement_0918",
+    "calypso_marketdataexportreport_vtb_allcurvesquotes": "calypso_marketdataexportreport_vtb_allcurvesquotes2",
 }
 
-
-@dataclass(frozen=True)
-class Process:
-    id: str
-    name: str
-    department: str          # CR / MR / LR
-    schedule: str            # периодичность из легенды
-    mode: str                # "auto" | "manual"
-    weight: Weight
-    group: str               # логически один и тот же расчёт
-    sources: tuple           # источники, которые процесс ЧИТАЕТ
-    emergency: bool = False  # экстренный ручной запуск (высший приоритет)
-    scenario: int = 2        # номер сценария из SCENARIOS (по нему раннер выбирает движок)
-
-
-# Таблицы из data/: {id источника: название}. Порядок = порядок в интерфейсе.
-SOURCES: dict = {
-    "calypso_live_trades": "Calypso: действующие сделки (live trades)",
-    "calypso_trade": "Calypso: сделки (trade)",
-    "calypso_repo_trades": "Calypso: сделки РЕПО",
-    "calypso_vtb_securities_positions": "Calypso: позиции по ценным бумагам",
-    "calypso_pao_mortage_amortization": "Calypso: амортизация ипотечных бумаг",
-    "calypso_mrm_qrm_pao_check_livetrades": "Calypso MRM/QRM: проверка live trades",
-    "calypso_riskmeasure": "Calypso: показатели риска (risk measure)",
-    "calypso_riskmeasureelement": "Calypso: справочник факторов риска",
-    "calypso_rmdataitems": "Calypso: значения показателей риска по сделкам",
-    "calypso_marketdataexportreport_vtb_allcurvesquotes": "Calypso: котировки кривых (все кривые)",
-    "rudata_ratingshistory": "RuData: история рейтингов",
-    "cbonds_trading_grounds": "Cbonds: торговые площадки",
-    "cbonds_tradings_stocks": "Cbonds: торги акциями",
-    # таблицы сценария 1 (брокерский бизнес); cbonds_tradings_stocks используется и им (калибровка шока по акциям)
-    "olb_rtsposition": "ОЛБ РТС: позиции по счетам",
-    "olb_rtsclients": "ОЛБ РТС: клиенты и их средства",
-    "olb_rtscontract": "ОЛБ РТС: справочник контрактов и ГО биржи",
-    "olb_rtsparameters": "ОЛБ РТС: параметры",
-}
-
-# Какие таблицы читает каждый сценарий. Сверяются с движками тестами (ключи SCENARIO_A_SOURCES / SCENARIO_B_SOURCES).
-SCENARIO_B_TABLES = tuple(k for k in SOURCES if not k.startswith("olb_"))
-SCENARIO_A_TABLES = ("olb_rtsposition", "olb_rtsclients", "olb_rtscontract", "olb_rtsparameters",
-                     "cbonds_tradings_stocks")
-
-M, H = Weight.MEDIUM, Weight.HEAVY
-
-PROCESSES: dict = {p.id: p for p in [
-    # --- Сценарий 1: рыночные риски брокерского бизнеса по внутренней методологии ---
-    # Вес, периодичность и группа — проектные допущения (в легенде кейса их нет): при необходимости поправьте здесь.
-    Process("BR-01", "Расчёт рыночных рисков брокерского бизнеса", "MR", "Ежедневно после закрытия торгов", "auto",
-            M, "BROKER-RISK", SCENARIO_A_TABLES, scenario=1),
-    # --- Сценарий 2: рыночный риск торговой книги по внутренним моделям ---
-    Process("MR-01", "Расчёт Value at Risk (VaR)", "MR", "Ежедневно после закрытия торгов", "auto", M, "VAR",
-            SCENARIO_B_TABLES, scenario=2),
-    Process("MR-08", "Внеплановое стресс-тестирование", "MR", "При резких изменениях рынка", "manual", H,
-            "MKT-STRESS", SCENARIO_B_TABLES, emergency=True, scenario=2),
-]}
-
-# Источники, на которых строятся демо-сценарии: в интерфейсе подсвечиваются, остальные приглушены.
-# Чтобы изменить подсветку, правьте только этот словарь: {id источника: (конфликт, подсказка)}.
-DEMO_SOURCES: dict = {
-    "calypso_live_trades": ("К-02", "Читают MR-01 и MR-08 (параллельное чтение разрешено). «Эксклюзивно» — запись ждёт читателей, новые запуски откладываются"),
-    "calypso_trade": ("К-04", "Читают MR-01 и MR-08. «Новая версия» во время расчёта — задача остаётся на старой версии"),
-    "calypso_marketdataexportreport_vtb_allcurvesquotes": ("К-05", "Статус «Обновляется» — запуск ждёт, «Готов» — стартует сам, «Ошибка» — отклоняется"),
-}

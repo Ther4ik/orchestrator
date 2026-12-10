@@ -16,13 +16,16 @@ const shapes = {
 const icon = (name) => '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">' + shapes[name] + '</svg>';
 document.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
 
-const views = {
+const views = 
+{
   monitor: ["Мониторинг","Состояние системы, очередь и текущие задачи"],
   launch: ["Запуск расчёта",""],
   sources: ["Источники данных",""],
   results: ["Результаты и журнал",""],
 };
-const status = {
+
+const status = 
+{
   queued: ["В очереди","warn"], running: ["Выполняется","good"], success: ["Успех","good"],
   failed: ["Ошибка","bad"], cancelled: ["Отменено",""], rejected: ["Отклонено","bad"], pending: ["Ожидает",""],
 };
@@ -31,10 +34,21 @@ const stepNames = {load:"Загрузка", layout:"Раскладка", calcula
 const riskStatuses = {OK:["ОК","good"], FORCE_CLOSE:["Принудительное закрытие","bad"], MARGIN_CALL:["Маржин-колл","bad"], STRESS_WARNING:["Стресс-предупреждение","warn"]};
 const fundsNames = {matched:"По счёту",prefix:"По префиксу",synthetic:"Синтетика"};
 const pages = {};
+
+let timer, busy = false;
+
+function schedule() 
+{
+  clearTimeout(timer);
+  if (document.hidden) return;
+  timer = setTimeout(refresh, busy ? 850 : 5000);
+}
+
 const processes = {};
 let view = "", filter = "", selected = "", launched = "", published = "", offset = 0;
 let revision = 0, refreshing = false, rendered = false, serviceOnline = false, feedbackTimer;
 let requestInfo = null;
+
 const dateFormat = new Intl.DateTimeFormat("ru-RU", {dateStyle:"short", timeStyle:"medium"});
 const clockFormat = new Intl.DateTimeFormat("ru-RU", {timeStyle:"medium"});
 const numFormat = new Intl.NumberFormat("ru-RU", {maximumFractionDigits:2});
@@ -63,7 +77,8 @@ function table(headers, rows, empty) {
   return '<div class="table-frame"><table><thead><tr>' + headers.map((cell) => '<th scope="col">' + esc(cell) + '</th>').join("") +
     '</tr></thead><tbody>' + rows.map((row) => '<tr>' + row.map((cell) => '<td>' + cell + '</td>').join("") + '</tr>').join("") + '</tbody></table></div>';
 }
-function listPage(key, rows, size = 5) {
+function listPage(key, rows, size = 5) 
+{
   const count = Math.ceil(rows.length / size);
   const page = pages[key] = Math.min(pages[key] || 0, Math.max(0,count-1));
   $(key + "-page").innerHTML = count > 1 ? '<div class="pages"><button aria-label="Предыдущая страница" data-page="' + key +
@@ -284,8 +299,10 @@ function renderPublished(result) {
     '</ul></details>';
 }
 
-async function refresh() {
+async function refresh() 
+{
   if (refreshing) return;
+  clearTimeout(timer);
   refreshing = true;
   const version = revision;
   try {
@@ -306,27 +323,39 @@ async function refresh() {
     const result = (runId, start = 0) => runId ? api("/runs/" + encodeURIComponent(runId) + "/result?limit=25&offset=" + start) : null;
     if (route === "monitor") {
       const data = await Promise.all([api("/queue"),api("/runs"),api("/conflicts"),details(selected)]);
+      busy = data[0].load > 0 || data[0].items.length > 0;
       if (version === revision) renderMonitor(...data);
     } else if (route === "launch") {
       const [detail,sources] = await Promise.all([details(launched),api("/sources")]);
+      busy = ["queued","running"].includes(detail?.status);
       const output = detail?.status === "success" ? await result(detail.run_id) : null;
       if (version === revision) renderLaunch(detail, output, sources);
     } else if (route === "sources") {
       const data = await api("/sources");
+      busy = data.some((row) => row.pending_version || row.readers.length);
       if (version === revision) renderSources(data);
     } else {
+      busy = false;
       const suffix = "?run_id=" + encodeURIComponent(filter);
       const data = await Promise.all([api("/results" + suffix),api("/audit" + suffix),api("/runs" + suffix),result(published,offset)]);
       if (version === revision) renderResults(...data);
     }
     if (version === revision) rendered = true;
-  } catch (error) {
-    if (version === revision && !rendered) notify(serviceOnline ? error.message : "Связь с backend недоступна.",true);
-  } finally {
+  } 
+  catch (error) 
+  {
+  console.error(error);   // <-- добавить
+  busy = false;
+  if (version === revision && !rendered) notify(serviceOnline ? error.message : "Связь с backend недоступна.",true);
+  } 
+  finally 
+  {
     refreshing = false;
     if (version !== revision) refresh();
+    else schedule();
   }
 }
+
 
 function update() {
   revision++;
@@ -412,6 +441,5 @@ document.addEventListener("click", async (event) => {
 const local = new Date();
 $("request-date").value = [local.getFullYear(),String(local.getMonth()+1).padStart(2,"0"),String(local.getDate()).padStart(2,"0")].join("-");
 window.addEventListener("hashchange", showView);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 showView();
-setInterval(refresh, 850);
-

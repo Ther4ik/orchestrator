@@ -9,7 +9,7 @@ from .scenario_a import ScenarioAEngine
 from .scenario_b import ScenarioBEngine
 
 ENGINES = {"A": ScenarioAEngine, "B": ScenarioBEngine}
-
+STEP_WEIGHTS = {"load": 1.0, "layout": 1.0, "calculate": 1.5, "write_staging": 1.0, "publish": 0.5}
 
 class Cancelled(Exception):
     pass
@@ -138,7 +138,7 @@ class Runner:
             for step in STAGES:
                 await asyncio.to_thread(self.begin, run_id, step)
                 if self.delay:
-                    await asyncio.sleep(self.delay)
+                    await asyncio.sleep(self.delay * STEP_WEIGHTS[step])
                 inject = row["failure_at"] == step
                 if inject and step != "write_staging":
                     raise RuntimeError(f"Имитация сбоя на шаге {step}")

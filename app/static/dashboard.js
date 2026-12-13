@@ -41,7 +41,7 @@ function schedule()
 {
   clearTimeout(timer);
   if (document.hidden) return;
-  timer = setTimeout(refresh, busy ? 850 : 5000);
+  timer = setTimeout(refresh, busy ? 1000 : 10000);
 }
 
 const processes = {};

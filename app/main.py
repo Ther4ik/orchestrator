@@ -41,7 +41,7 @@ def run_json(row):
 
 def create_app(path=None, delay=None):
     path = Path(path) if path is not None else database_path()
-    delay = float(os.environ.get("ORCHESTRATOR_STEP_DELAY", "0")) if delay is None else delay
+    delay = float(os.environ.get("ORCHESTRATOR_STEP_DELAY", "3")) if delay is None else delay
     if not 0 <= delay <= 3:
         raise ValueError("ORCHESTRATOR_STEP_DELAY должен быть от 0 до 3 секунд")
     orch = Orchestrator(path)
